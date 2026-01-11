@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的时光信箱</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        /* 简单的样式美化 */
+        body { margin: 0; font-family: 'Segoe UI', Roboto, sans-serif; display: flex; height: 100vh; background-color: #f9f9f9; }
+        
+        /* 左侧列表栏 */
+        .sidebar { width: 300px; background: white; border-right: 1px solid #eee; overflow-y: auto; display: flex; flex-direction: column; }
+        .sidebar-header { padding: 20px; border-bottom: 1px solid #eee; background: #fff; position: sticky; top: 0; }
+        .letter-item { padding: 20px; border-bottom: 1px solid #f5f5f5; cursor: pointer; transition: 0.2s; }
+        .letter-item:hover { background-color: #f0f7ff; }
+        .letter-date { font-size: 12px; color: #999; margin-bottom: 5px; }
+        .letter-title { font-weight: 600; color: #333; }
+
+        /* 右侧阅读区 */
+        .content { flex: 1; padding: 40px 60px; overflow-y: auto; background: #fff; }
+        .content-body { line-height: 1.8; color: #444; font-size: 16px; }
+        .content-body img { max-width: 100%; border-radius: 8px; }
+        
+        /* 手机适配 */
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; height: 40%; }
+            .content { height: 60%; padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar" id="letter-list">
+        <div class="sidebar-header">
+            <h3>📂 信件列表</h3>
+            <small style="color:#888" id="status">正在连接信箱...</small>
+        </div>
+        </div>
+
+    <div class="content" id="letter-content">
+        <div style="text-align: center; color: #888; margin-top: 100px;">
+            <p>👈 请在左侧点击一封信阅读</p>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // 👇 请在这里修改成你自己的 GitHub 信息 👇
+        // ============================================
+        const GITHUB_USERNAME = 'LSHSH-1212'; 
+        const GITHUB_REPO_NAME = 'our-daily-letters';
+        // ============================================
+
+        const listContainer = document.getElementById('letter-list');
+        const contentContainer = document.getElementById('letter-content');
+        const statusLabel = document.getElementById('status');
+
+        // 获取数据的函数
+        async function fetchLetters() {
+            try {
+                // 访问 GitHub API
+                const response = await fetch(`https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO_NAME}/issues?state=open&sort=created&direction=desc`);
+                
+                if (!response.ok) throw new Error("连接仓库失败，请检查用户名和仓库名");
+                
+                const issues = await response.json();
+
+                // 如果没有信
+                if (issues.length === 0) {
+                    statusLabel.innerText = "还没有信件";
+                    return;
+                }
+
+                statusLabel.innerText = `共 ${issues.length} 封信`;
+
+                // 遍历每一封信（Issue）
+                issues.forEach(issue => {
+                    // 过滤掉 Pull Requests，只保留 Issue
+                    if (issue.pull_request) return;
+
+                    const card = document.createElement('div');
+                    card.className = 'letter-item';
+                    // 格式化时间，只取 YYYY-MM-DD
+                    const dateStr = new Date(issue.created_at).toLocaleDateString();
+
+                    card.innerHTML = `
+                        <div class="letter-date">${dateStr}</div>
+                        <div class="letter-title">${issue.title}</div>
+                    `;
+
+                    // 点击事件
+                    card.addEventListener('click', () => {
+                        // 使用 marked 库把 Markdown 转换成 HTML
+                        const htmlContent = marked.parse(issue.body);
+                        
+                        contentContainer.innerHTML = `
+                            <h1 style="border-bottom: 2px solid #4CAF50; padding-bottom: 10px;">${issue.title}</h1>
+                            <div style="color:#999; margin-bottom: 30px;">写于 ${new Date(issue.created_at).toLocaleString()}</div>
+                            <div class="content-body">${htmlContent}</div>
+                        `;
+                    });
+
+                    listContainer.appendChild(card);
+                });
+
+            } catch (error) {
+                console.error(error);
+                statusLabel.innerText = "加载失败";
+                alert("加载失败，请检查代码里的用户名和仓库名是否正确！");
+            }
+        }
+
+        // 启动！
+        fetchLetters();
+    </script>
+</body>
+</html>
